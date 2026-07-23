@@ -1,67 +1,88 @@
-# Header Trace
+<div align="center">
 
-A client-side email header forensics console built for Microsoft 365 admins triaging reported or suspected phishing messages. Paste raw headers in, get a holistic view out — no backend, no data transmitted, nothing logged.
+# >_ Header Trace
 
-**Live tool:** https://dilawarhassanshaikh.github.io/message-header-trace-forensics/
+**Holistic hop-by-hop & authentication forensics for reported email headers.**
+
+Paste raw headers in, get a triage-ready picture out — no backend, no data transmitted, nothing logged.
+
+[![Live Tool](https://img.shields.io/badge/live-github.io-4FC3F7?style=flat-square)](https://dilawarhassanshaikh.github.io/message-header-trace-forensics/)
+[![Zero backend](https://img.shields.io/badge/backend-none-39D9A6?style=flat-square)](#how-it-works)
+[![Dependencies](https://img.shields.io/badge/dependencies-0-39D9A6?style=flat-square)](#tech)
+[![License: MIT](https://img.shields.io/badge/license-MIT-8593A8?style=flat-square)](#license)
+
+**[Open the live tool →](https://dilawarhassanshaikh.github.io/message-header-trace-forensics/)**
+
+</div>
+
+---
+
+## Contents
+
+- [Why this exists](#why-this-exists)
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [How it works](#how-it-works)
+- [Usage](#usage)
+- [Notes & limitations](#notes--limitations)
+- [Tech](#tech)
+- [License](#license)
 
 ## Why this exists
 
-Microsoft's Message Header Analyzer (mha.azurewebsites.net) decodes headers, but the output is a raw technical dump — great for someone who already knows what SCL, compauth, or a Received chain means, not so great for a first responder trying to get a fast answer, or for handing to a less technical stakeholder during an incident. Getting the full picture usually means cross-referencing the raw header source with a separately-pulled Extended Message Trace. Header Trace consolidates both into one visual, holistic view.
+Microsoft's Message Header Analyzer decodes headers, but the output is a raw technical dump — great for someone who already knows what SCL, compauth, or a `Received` chain means, not so great for a first responder trying to get a fast answer, or for handing to a less technical stakeholder mid-incident. Getting the full picture usually means cross-referencing the raw header source with a separately-pulled Extended Message Trace.
+
+**Header Trace consolidates both into one visual, holistic view** — paste, click analyze, and get a plain-language verdict alongside the technical detail underneath it.
+
+## Features
+
+| | |
+|---|---|
+| 🗺️ **Live flow map** | Sender → edge transport → antispam → Exchange Online → mailbox, rendered as an animated node graph. Hop gaps of 5+ min glow amber, 30+ min glow red with the exact delay labeled. |
+| ✅ **Plain-language verdict banner** | One sentence at the top telling you whether to trust the sender, generated from combined SPF/DKIM/DMARC/composite-auth/SCL logic — not just a wall of raw results. |
+| 🔐 **Authentication chips** | Color-coded SPF, DKIM, DMARC, Composite (compauth), SCL, and BCL at a glance — green pass, red fail, amber soft-fail/neutral, grey not present. |
+| ⏱️ **Hop-by-hop timeline** | Every `Received` header decoded into `from → by`, protocol, and timestamp, in chronological order, with the same delay-flagging as the flow map. |
+| 🛡️ **Spam filter verdict decode** | `X-Forefront-Antispam-Report` / `X-Microsoft-Antispam` KV pairs translated into plain English — SCL, BCL, PCL, CTRY, SFV, DIR, CAT. |
+| 🏢 **Client auth & tenant path** | `AuthAs` / `AuthMechanism` / `AuthSource`, `X-Originating-IP`, and cross-tenant headers — useful for tracing internal vs. external vs. anonymous senders and B2B/guest mail flow. |
+| 📄 **Raw header viewer** | Collapsible pane with the untouched pasted source for anyone who wants to eyeball it directly. |
+| 🌓 **Light / dark theme** | One click swaps the entire palette — no reload. |
+| 🔒 **Fully client-side** | Everything runs in the browser. Nothing you paste is transmitted, stored, or logged anywhere. |
+
+## Screenshots
+
+<!--
+  Drop screenshots into docs/screenshots/ and uncomment the rows below.
+  Suggested filenames: overview.png, flow-map.png, verdict-and-auth.png,
+  hop-timeline.png, spam-filter.png, client-auth.png
+-->
+<!--
+![Header input, live flow map, and verdict summary](docs/screenshots/overview.png)
+![Hop-by-hop delivery path with delay flags](docs/screenshots/hop-timeline.png)
+![Spam filter verdict and client authentication tables](docs/screenshots/spam-filter.png)
+-->
+
+Paste headers → the flow map animates in, the verdict banner renders at the top of the summary card, and the hop-by-hop / spam-filter / client-auth sections populate below it. Try it live or click **Load sample** in the tool for a pre-built spoofed-invoice walkthrough.
 
 ## How it works
 
-Everything runs entirely in the browser in vanilla JavaScript — no framework, no server, no external API calls except loading two Google Fonts. The moment you click **Analyze headers**, the following pipeline runs against the pasted text:
+Everything runs entirely in the browser in vanilla JavaScript — no framework, no server, no external calls except loading two Google Fonts. Clicking **Analyze headers** runs this pipeline against the pasted text:
 
-### 1. Header parsing
-Raw header text is first **unfolded** — continuation lines (headers wrapped across multiple lines per RFC 5322, indicated by leading whitespace) are rejoined into single logical lines. The text is then split into a map of header name → array of values, preserving order and allowing repeated headers (like multiple `Received:` lines) to all be captured.
+1. **Parsing** — raw text is unfolded (RFC 5322 continuation lines rejoined), then split into a header-name → values map, preserving order and repeated headers like multiple `Received:` lines.
+2. **Flow map** — the first `Received` header (bottom of the raw source) is the origin; each hop's `by` server is classified by hostname pattern (EOP/Antispam, Exchange Online, MX/Edge Transport, Mailbox) and connected with an animated flowing-dot line. Gaps ≥5 min turn amber, ≥30 min turn red with the gap labeled.
+3. **Summary & verdict** — pulls `From`/`To`/`Subject`/`Date`/`Message-ID`/`Return-Path`, parses `Authentication-Results` for `spf=`/`dkim=`/`dmarc=`/`compauth=`, and renders color-coded chips plus one combined-logic verdict banner: composite-auth-fail/DMARC-fail/SCL≥5 → "likely spoofed or filtered"; all-pass → "authentication signals passed"; anything partial → "verify manually."
+4. **Hop-by-hop delivery path** — every `Received` header parsed individually for `from` host/IP, `by` host, protocol, and timestamp; reversed into chronological order as a vertical timeline with the same delay flags.
+5. **Spam filter verdict** — decodes `X-Forefront-Antispam-Report` and `X-Microsoft-Antispam` (semicolon-delimited `KEY:VALUE` pairs) against a plain-English lookup table for the fields admins actually reference during triage.
+6. **Client authentication & tenant path** — surfaces `X-MS-Exchange-Organization-AuthAs`/`AuthMechanism`/`AuthSource`, `X-Originating-IP`, `X-Sender-IP`, and cross-tenant headers.
+7. **Raw header viewer** — collapsible pane with the untouched pasted text.
 
-### 2. Live flow map (top of page)
-Reconstructs the path the message took from sender to inbox:
-- The **first** `Received` header (bottom of the raw source, since each hop prepends its own line) is treated as the origin — the internet-facing sender.
-- Each subsequent hop's `by` server is pulled out and **classified** by hostname pattern:
-  - `protection.outlook.com` → EOP / Antispam
-  - `prod.outlook.com` / tenant-prefixed Exchange hosts → Exchange Online
-  - generic `mx*` / `smtp*` / `mail-relay*` → MX / Edge Transport
-  - the final hop → Mailbox delivery
-- Nodes are connected with an animated flowing-dot line to represent live transit.
-- The time delta between each hop's timestamp is calculated; a gap of **5+ minutes** turns the connector amber, **30+ minutes** turns it red with the exact gap labeled above the line — the fastest way to spot a hop where a message sat queued or was rerouted.
-
-### 3. Summary & verdict
-Pulls `From`, `To`, `Subject`, `Date`, `Message-ID`, and `Return-Path` directly from the header map. In parallel, it parses the `Authentication-Results` header with regex to extract:
-- `spf=`, `dkim=`, `dmarc=`, `compauth=` (composite authentication) results
-
-These are rendered as color-coded chips (green = pass, red = fail, amber = soft-fail/neutral/temperror, grey = not present). A single **plain-language verdict banner** is then generated from combined logic:
-- Composite auth failed, or DMARC failed, or SCL ≥ 5 → "Likely spoofed or filtered"
-- SPF + DKIM + DMARC all passing → "Authentication signals passed"
-- Anything partial or missing → "Verify manually before trusting the sender"
-
-### 4. Hop-by-hop delivery path
-Every `Received` header is parsed individually with regex to extract:
-- `from` host and IP (bracketed IPv4/IPv6 in parentheses)
-- `by` host (the receiving server)
-- `with` protocol (ESMTP, HTTPS, Microsoft SMTP Server, etc.)
-- the trailing timestamp after the final semicolon
-
-Hops are reversed into chronological order and rendered as a vertical timeline, each with its own delay flag if the gap since the previous hop exceeds the same 5/30-minute thresholds used in the flow map.
-
-### 5. Spam filter verdict
-Decodes the `X-Forefront-Antispam-Report` and `X-Microsoft-Antispam` headers, which are semicolon-delimited `KEY:VALUE` pairs. Each key is looked up against a plain-English translation table covering the fields admins actually reference during triage: **SCL** (spam confidence), **BCL** (bulk complaint level), **PCL** (phish confidence), **CTRY** (reported sender country), **SFV** (filter verdict — skipped, marked spam, safe-listed), **DIR** (inbound/outbound), and **CAT** (spam/phish category).
-
-### 6. Client authentication & tenant path
-Surfaces `X-MS-Exchange-Organization-AuthAs` / `AuthMechanism` / `AuthSource`, `X-Originating-IP`, `X-Sender-IP`, and cross-tenant headers — useful for tracing whether a message came from inside the org, an external tenant, or an anonymous/unauthenticated connection, and for following guest/B2B mail flow across tenant boundaries.
-
-### 7. Raw header viewer
-A collapsible pane with the untouched pasted text, for anyone who wants to eyeball the source directly.
-
-### Theme
-A light/dark toggle (top right) swaps the entire CSS custom-property palette — colors, shadows, chip states, and animations all re-theme instantly with no page reload.
+A light/dark toggle (top right) swaps the entire CSS custom-property palette instantly.
 
 ## Usage
 
-1. Open the live tool: https://dilawarhassanshaikh.github.io/message-header-trace-forensics/
-2. Copy headers from Outlook's **"View source"**, a downloaded `.eml` file, or the **Message header** field in the Exchange admin center / OWA
-3. Paste into the box and click **Analyze headers**
-4. Click **Load sample** to see it populated with a pre-built spoofed-invoice example
+1. Open the [live tool](https://dilawarhassanshaikh.github.io/message-header-trace-forensics/).
+2. Copy headers from Outlook's **"View source"**, a downloaded `.eml` file, or the **Message header** field in the Exchange admin center / OWA.
+3. Paste into the box and click **Analyze headers**.
+4. Click **Load sample** to see it populated with a pre-built spoofed-invoice example.
 
 ## Notes & limitations
 
