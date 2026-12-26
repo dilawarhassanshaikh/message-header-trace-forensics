@@ -65,6 +65,8 @@ A light/dark toggle (top right) swaps the entire CSS custom-property palette —
 
 ## Notes & limitations
 
+Use Microsoft’s [anti-spam header reference](https://learn.microsoft.com/en-us/defender-office-365/message-headers-eop-mdo) to interpret `compauth`, `SCL` and `CAT`. When multiple `Authentication-Results` fields appear, identify the one stamped by your trusted receiving service in the raw headers. A parsed pass from an earlier hop does not establish that the message is safe.
+
 - Everything runs client-side. No header content is transmitted, stored, or logged anywhere.
 - The SCL / BCL / compauth-reason decode tables reflect commonly published Microsoft values, not the complete/current published set — cross-check against Microsoft's antispam message headers reference before relying on this for anything customer-facing, since Microsoft updates these periodically.
 - This tool only decodes what's already present in the pasted headers — it does not perform live GeoIP, reverse-DNS, or sender-reputation lookups.
